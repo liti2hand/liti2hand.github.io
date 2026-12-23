@@ -401,8 +401,12 @@
         if (activeFilter === 'new') return true;
         if (activeFilter === 'all') return true;
         const productSizes = (p.sizes || []).map((size) => String(size).trim().toLowerCase().replace(/\s+/g, ' '));
+        const isSize39Group = (size) => ['39', '39,5', '39.5'].includes(size);
         const isSize40WholeGroup = (size) => ['40', '40 1/3', '40,1/3', '40.1/3'].includes(size);
         const isSize42WholeGroup = (size) => ['42', '42 1/3', '42,1/3', '42.1/3'].includes(size);
+        if (activeFilter === '39') {
+          return productSizes.some(isSize39Group);
+        }
         if (activeFilter === '40.5') {
           return productSizes.some((size) => size.startsWith('40') && !isSize40WholeGroup(size));
         }
