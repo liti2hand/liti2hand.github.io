@@ -133,9 +133,14 @@
           <label class="block text-xs font-semibold text-stone-600">Giá bán (VNĐ)<input id="edit-product-price" class="field mt-1.5" type="number" min="0"></label>
           <label class="block text-xs font-semibold text-stone-600">Tình trạng<select id="edit-product-condition" class="field mt-1.5"><option value="used">USED – Đã qua sử dụng</option><option value="new">NEW – Chưa qua sử dụng</option></select></label>
         </div>
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-2">
-          <div><h3 class="text-sm font-bold">Bộ ảnh sản phẩm</h3><p class="mt-1 text-xs text-stone-500">Chọn ảnh đại diện, sắp xếp hoặc xóa ảnh.</p></div>
-          <label class="cursor-pointer rounded-full border border-[#c5d4cd] px-3 py-2 text-xs font-semibold hover:bg-stone-50">＋ Thêm ảnh<input id="photo-manager-add" type="file" accept="image/*" multiple class="hidden"></label>
+        <div class="mt-5">
+          <div class="mb-2"><h3 class="text-sm font-bold">Bộ ảnh sản phẩm</h3><p class="mt-1 text-xs text-stone-500">Chọn ảnh đại diện, sắp xếp hoặc xóa ảnh.</p></div>
+          <label id="photo-manager-dropzone" class="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#9bb8ad] bg-[#f5f8f6] px-4 py-5 text-center transition hover:border-[#174a42] hover:bg-[#edf4f0]">
+            <span class="text-2xl">＋</span>
+            <span class="mt-1 text-sm font-semibold text-[#174a42]">Kéo thả ảnh vào đây</span>
+            <span class="mt-1 text-xs text-stone-500">Hoặc bấm để chọn ảnh từ máy tính · Có thể chọn nhiều ảnh</span>
+            <input id="photo-manager-add" type="file" accept="image/*" multiple class="hidden">
+          </label>
         </div>
         <div id="photo-manager-grid" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
         <p id="photo-manager-hint" class="mt-3 text-xs leading-5 text-stone-500"></p>
@@ -866,27 +871,51 @@
       }
     });
 
-    $('photo-manager-add').addEventListener('change', () => {
-      const files = Array.from($('photo-manager-add').files || []);
+    function addPhotoFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
       if (files.some((file) => !file.type.startsWith('image/'))) {
         showMessage('Chỉ được thêm tệp ảnh hợp lệ.');
-        $('photo-manager-add').value = '';
         return;
       }
       if (files.some((file) => file.size > 12 * 1024 * 1024)) {
         showMessage('Mỗi ảnh gốc tối đa 12 MB.');
-        $('photo-manager-add').value = '';
         return;
       }
       if (editingPhotoItems.length + files.length > 20) {
         showMessage('Mỗi sản phẩm tối đa 20 ảnh.');
-        $('photo-manager-add').value = '';
         return;
       }
       files.forEach((file) => editingPhotoItems.push({ url: URL.createObjectURL(file), fileId: null, file }));
-      $('photo-manager-add').value = '';
       showMessage('');
       renderPhotoManager();
+    }
+
+    $('photo-manager-add').addEventListener('change', () => {
+      addPhotoFiles($('photo-manager-add').files);
+      $('photo-manager-add').value = '';
+    });
+
+    const photoDropzone = $('photo-manager-dropzone');
+    ['dragenter', 'dragover'].forEach((eventName) => {
+      photoDropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        photoDropzone.classList.add('border-[#174a42]', 'bg-[#e8f1ec']);
+      });
+    });
+    ['dragleave', 'dragend'].forEach((eventName) => {
+      photoDropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        photoDropzone.classList.remove('border-[#174a42]', 'bg-[#e8f1ec]');
+      });
+    });
+    photoDropzone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      photoDropzone.classList.remove('border-[#174a42]', 'bg-[#e8f1ec]');
+      addPhotoFiles(event.dataTransfer ? event.dataTransfer.files : []);
     });
 
     $('photo-manager-close').addEventListener('click', closePhotoManager);
