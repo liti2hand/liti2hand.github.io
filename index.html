@@ -604,34 +604,48 @@
     async function loadProducts() {
       const isAdmin = !!(auth.currentUser && auth.currentUser.uid);
 
-      // Khách truy cập chỉ dùng cache trên thiết bị hoặc snapshot tĩnh.
-      // Không gọi Firestore ở chế độ công khai.
+      // Khách truy cập ưu tiên cache và snapshot tĩnh; không đọc Firestore
+      // khi đã có một trong hai nguồn dữ liệu này.
       if (!isAdmin) {
         let hasCachedProducts = loadProductsFromCache();
 
-        if (!hasCachedProducts) {
-          try {
-            const response = await fetch('./products-snapshot.json?v=' + Date.now(), {
-              method: 'GET',
-              cache: 'no-store'
-            });
-            if (response.ok) {
-              const snapshotData = await response.json();
-              if (Array.isArray(snapshotData.products)) {
-                products = snapshotData.products;
-                renderProducts();
-                syncProductFromUrl();
-                hasCachedProducts = products.length > 0;
-              }
-            }
-          } catch (error) {
-            console.warn('Không tải được dữ liệu sản phẩm tĩnh:', error);
+        // Luôn kiểm tra snapshot để cập nhật cache cũ bằng dữ liệu mới nhất.
+        try {
+          const response = await fetch('./products-snapshot.json?v=' + Date.now(), {
+            method: 'GET',
+            cache: 'no-store'
+          });
+          if (!response.ok) throw new Error('Snapshot trả về HTTP ' + response.status);
+
+          const snapshotData = await response.json();
+          if (!Array.isArray(snapshotData.products)) {
+            throw new Error('Dữ liệu snapshot không hợp lệ.');
           }
+
+          products = snapshotData.products;
+          applyCachedSheetSync();
+          renderProducts();
+          syncProductFromUrl();
+          hasCachedProducts = true;
+        } catch (error) {
+          console.warn('Không tải được dữ liệu sản phẩm tĩnh:', error);
         }
 
+        // Dự phòng chuyển tiếp: nếu chưa có cache và snapshot chưa được tạo,
+        // vẫn thử Firestore để website không bị trống. Khi snapshot đã có,
+        // khách thông thường sẽ không chạy đến nhánh này.
         if (!hasCachedProducts) {
-          $('status').textContent = 'Chưa tải được danh sách sản phẩm. Vui lòng thử tải lại trang sau.';
-          $('product-count').textContent = 'Không thể tải dữ liệu';
+          try {
+            const snapshot = await getDocs(query(collection(db, 'shoes'), orderBy('createdAt', 'desc')));
+            products = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+            applyCachedSheetSync();
+            renderProducts();
+            syncProductFromUrl();
+          } catch (error) {
+            console.error(error);
+            $('status').textContent = 'Chưa tải được danh sách sản phẩm. Vui lòng thử tải lại trang sau.';
+            $('product-count').textContent = 'Không thể tải dữ liệu';
+          }
         }
 
         // Đây chỉ là API đồng bộ Google Sheets, không đọc Firestore.
@@ -656,7 +670,6 @@
         }
       }
     }
-
     document.querySelectorAll('[data-size]').forEach((button) => {
       button.addEventListener('click', () => {
         if (button.dataset.size === 'archived' && !isAdminLoggedIn) return;
