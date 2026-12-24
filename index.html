@@ -524,7 +524,26 @@
       renderDetailImage();
     }
 
-    function showProduct(id) {
+    function updateProductUrl(product, method = 'pushState') {
+      const productKey = String(product.productCode || product.id || '').trim();
+      if (!productKey) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('product', productKey);
+      window.history[method]({ productKey }, '', url);
+    }
+
+    function clearProductUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('product');
+      window.history.replaceState(window.history.state, '', url);
+    }
+
+    function closeProductDetail(updateUrl = true) {
+      closeModal('detail-modal');
+      if (updateUrl) clearProductUrl();
+    }
+
+    function showProduct(id, updateUrl = true) {
       const p = products.find((item) => item.id === id);
       if (!p) return;
       detailImages = getProductImages(p);
@@ -536,7 +555,22 @@
       $('detail-sizes').textContent = 'Size: ' + ((p.sizes || []).join(', ') || 'Liên hệ shop');
       $('detail-status').textContent = (p.condition === 'new' ? 'Tình trạng: NEW – Giày mới, chưa qua sử dụng' : 'Tình trạng: USED – Giày đã qua sử dụng') + (p.note ? ' · ' + p.note : '');
       openModal('detail-modal');
+      if (updateUrl) updateProductUrl(p);
     }
+
+    function syncProductFromUrl() {
+      const productKey = new URL(window.location.href).searchParams.get('product');
+      if (!productKey) {
+        closeProductDetail(false);
+        return;
+      }
+      const product = products.find((item) =>
+        String(item.productCode || '').trim() === productKey || item.id === productKey
+      );
+      if (product) showProduct(product.id, false);
+    }
+
+    window.addEventListener('popstate', syncProductFromUrl);
 
     async function loadProducts() {
       try {
@@ -545,6 +579,7 @@
         applyCachedSheetSync();
         renderProducts();
         if (auth.currentUser && auth.currentUser.uid) renderAdminProducts();
+        syncProductFromUrl();
         refreshSheetSyncIfDue();
       } catch (error) {
         console.error(error);
@@ -577,7 +612,7 @@
       }
     });
     $('admin-close').addEventListener('click', () => closeModal('admin-modal'));
-    $('detail-close').addEventListener('click', () => closeModal('detail-modal'));
+    $('detail-close').addEventListener('click', () => closeProductDetail());
     $('detail-prev').addEventListener('click', () => changeDetailImage(-1));
     $('detail-next').addEventListener('click', () => changeDetailImage(1));
 
