@@ -310,12 +310,12 @@
         const data = await response.json();
         if (data.success !== true || !Array.isArray(data.products)) throw new Error('Dữ liệu Google Sheets không hợp lệ.');
 
-        const snapshot = await getDocs(collection(db, 'shoes'));
+        // loadProducts() đã nạp đầy đủ Firestore cho Admin trước khi đồng bộ.
+        // Dùng danh sách hiện có để tránh đọc collection lần thứ hai.
         const existingByCode = new Map();
-        snapshot.docs.forEach((item) => {
-          const product = item.data();
+        products.forEach((product) => {
           const code = String(product.productCode || '').trim();
-          if (code) existingByCode.set(code, { id: item.id, ...product });
+          if (code) existingByCode.set(code, product);
         });
 
         let created = 0;
@@ -602,41 +602,55 @@
     window.addEventListener('popstate', syncProductFromUrl);
 
     async function loadProducts() {
-      let hasCachedProducts = loadProductsFromCache();
+      const isAdmin = !!(auth.currentUser && auth.currentUser.uid);
 
-      // Thiết bị chưa có cache sẽ đọc snapshot tĩnh trước để hiện sản phẩm ngay,
-      // sau đó vẫn tải Firestore ở nền để lấy dữ liệu mới nhất trong ngày.
-      if (!hasCachedProducts) {
-        try {
-          const response = await fetch('./products-snapshot.json?v=' + Date.now(), {
-            method: 'GET',
-            cache: 'no-store'
-          });
-          if (response.ok) {
-            const snapshotData = await response.json();
-            if (Array.isArray(snapshotData.products)) {
-              products = snapshotData.products;
-              renderProducts();
-              syncProductFromUrl();
-              hasCachedProducts = products.length > 0;
+      // Khách truy cập chỉ dùng cache trên thiết bị hoặc snapshot tĩnh.
+      // Không gọi Firestore ở chế độ công khai.
+      if (!isAdmin) {
+        let hasCachedProducts = loadProductsFromCache();
+
+        if (!hasCachedProducts) {
+          try {
+            const response = await fetch('./products-snapshot.json?v=' + Date.now(), {
+              method: 'GET',
+              cache: 'no-store'
+            });
+            if (response.ok) {
+              const snapshotData = await response.json();
+              if (Array.isArray(snapshotData.products)) {
+                products = snapshotData.products;
+                renderProducts();
+                syncProductFromUrl();
+                hasCachedProducts = products.length > 0;
+              }
             }
+          } catch (error) {
+            console.warn('Không tải được dữ liệu sản phẩm tĩnh:', error);
           }
-        } catch (error) {
-          console.warn('Không tải được dữ liệu sản phẩm tĩnh:', error);
         }
+
+        if (!hasCachedProducts) {
+          $('status').textContent = 'Chưa tải được danh sách sản phẩm. Vui lòng thử tải lại trang sau.';
+          $('product-count').textContent = 'Không thể tải dữ liệu';
+        }
+
+        // Đây chỉ là API đồng bộ Google Sheets, không đọc Firestore.
+        refreshSheetSyncIfDue();
+        return;
       }
 
+      // Chỉ Admin mới đọc dữ liệu trực tiếp từ Firestore.
       try {
         const snapshot = await getDocs(query(collection(db, 'shoes'), orderBy('createdAt', 'desc')));
         products = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
         applyCachedSheetSync();
         renderProducts();
-        if (auth.currentUser && auth.currentUser.uid) renderAdminProducts();
+        renderAdminProducts();
         syncProductFromUrl();
         refreshSheetSyncIfDue();
       } catch (error) {
         console.error(error);
-        if (!hasCachedProducts) {
+        if (!products.length) {
           $('status').textContent = 'Chưa tải được danh sách. Cần kiểm tra quyền đọc Firestore và dữ liệu sản phẩm.';
           $('product-count').textContent = 'Không thể kết nối dữ liệu';
         }
@@ -769,8 +783,12 @@
         });
       }
       if (user) {
-        renderAdminProducts();
+        // Nạp dữ liệu Firestore một lần cho Admin trước khi đồng bộ Google Sheets.
+        await loadProducts();
         await syncSheetProductsToFirestore();
+      } else {
+        // Khi đăng xuất, quay về dữ liệu công khai từ cache/snapshot.
+        await loadProducts();
       }
       renderProducts();
     });
