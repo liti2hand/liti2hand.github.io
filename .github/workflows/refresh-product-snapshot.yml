@@ -1,6 +1,10 @@
 name: Refresh product snapshot
 
 on:
+  push:
+    paths:
+      - '.github/workflows/refresh-product-snapshot.yml'
+      - 'scripts/generate-products-snapshot.mjs'
   schedule:
     # 00:00 giờ Việt Nam (UTC+7)
     - cron: '0 17 * * *'
