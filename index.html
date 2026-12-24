@@ -375,6 +375,10 @@
           showMessage('Đã kiểm tra Google Sheets. Dữ liệu trên website hiện đã mới nhất.', false);
           await loadProducts();
         }
+
+        if (created || updated || force) {
+          await requestSnapshotRefresh();
+        }
       } catch (error) {
         console.error('Không thể đồng bộ Google Sheets vào Firestore:', error);
         showMessage('Không thể tự tạo/cập nhật sản phẩm từ Google Sheets. Kiểm tra kết nối và quyền Admin.');
@@ -822,6 +826,41 @@
       return await auth.currentUser.getIdToken(true);
     }
 
+    async function requestSnapshotRefresh() {
+      try {
+        const token = await getAdminToken();
+        const response = await fetch(API_BASE + '/github/refresh-snapshot', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({})
+        });
+
+        if (!response.ok) {
+          let detail = '';
+          try {
+            const result = await response.json();
+            detail = result.error || result.message || '';
+          } catch (error) {
+            // Giữ thông báo lỗi mặc định nếu máy chủ không trả JSON.
+          }
+          throw new Error(detail || 'Cloudflare Worker trả về HTTP ' + response.status);
+        }
+
+        return true;
+      } catch (error) {
+        console.error('Không thể yêu cầu cập nhật snapshot:', error);
+        showMessage(
+          'Dữ liệu Firestore đã được lưu, nhưng chưa yêu cầu được cập nhật snapshot cho khách truy cập. ' +
+          (error.message || 'Vui lòng kiểm tra Cloudflare Worker.'),
+          true
+        );
+        return false;
+      }
+    }
+
     async function compressImage(file) {
       if (!file || !file.type.startsWith('image/')) {
         throw new Error('Vui lòng chọn một tệp ảnh hợp lệ.');
@@ -914,8 +953,13 @@
         });
         $('product-form').reset();
         $('product-image-hint').textContent = 'Có thể chọn nhiều ảnh cùng lúc. Ảnh đầu tiên sẽ làm ảnh đại diện; mỗi ảnh gốc tối đa 12 MB.';
-        showMessage('Đã đăng sản phẩm cùng ' + uploadedImages.length + ' ảnh thành công.', false);
         await loadProducts();
+        const refreshRequested = await requestSnapshotRefresh();
+        showMessage(
+          'Đã đăng sản phẩm cùng ' + uploadedImages.length + ' ảnh thành công.' +
+          (refreshRequested ? ' Đã yêu cầu cập nhật danh sách công khai.' : ''),
+          !refreshRequested
+        );
       } catch (error) {
         console.error(error);
         showMessage(error.message || 'Có lỗi khi đăng sản phẩm.');
@@ -942,7 +986,12 @@
         product.isHidden = willHide;
         renderProducts();
         renderAdminProducts();
-        showMessage(willHide ? 'Đã ẩn sản phẩm khỏi website.' : 'Đã hiển thị sản phẩm trên website.', false);
+        const refreshRequested = await requestSnapshotRefresh();
+        showMessage(
+          (willHide ? 'Đã ẩn sản phẩm khỏi website.' : 'Đã hiển thị sản phẩm trên website.') +
+          (refreshRequested ? ' Đã yêu cầu cập nhật danh sách công khai.' : ''),
+          !refreshRequested
+        );
       } catch (error) {
         console.error(error);
         showMessage('Không thể thay đổi trạng thái sản phẩm. Kiểm tra quyền Admin và kết nối mạng.');
@@ -963,9 +1012,14 @@
         product.status = nextStatus;
         renderProducts();
         renderAdminProducts();
-        showMessage(willMarkSold
-          ? 'Đã đánh dấu sản phẩm đã bán. Khách truy cập sẽ không còn thấy sản phẩm này.'
-          : 'Đã khôi phục sản phẩm. Sản phẩm sẽ hiển thị trở lại trên website.', false);
+        const refreshRequested = await requestSnapshotRefresh();
+        showMessage(
+          (willMarkSold
+            ? 'Đã đánh dấu sản phẩm đã bán. Khách truy cập sẽ không còn thấy sản phẩm này.'
+            : 'Đã khôi phục sản phẩm. Sản phẩm sẽ hiển thị trở lại trên website.') +
+          (refreshRequested ? ' Đã yêu cầu cập nhật danh sách công khai.' : ''),
+          !refreshRequested
+        );
       } catch (error) {
         console.error(error);
         showMessage('Không thể cập nhật trạng thái bán. Kiểm tra quyền Admin và kết nối mạng.');
@@ -1176,8 +1230,13 @@
         }
 
         closePhotoManager();
-        showMessage('Đã lưu giá, tình trạng và bộ ảnh sản phẩm.' + cleanupWarning, !!cleanupWarning);
         await loadProducts();
+        const refreshRequested = await requestSnapshotRefresh();
+        showMessage(
+          'Đã lưu giá, tình trạng và bộ ảnh sản phẩm.' + cleanupWarning +
+          (refreshRequested ? ' Đã yêu cầu cập nhật danh sách công khai.' : ''),
+          !!cleanupWarning || !refreshRequested
+        );
       } catch (error) {
         console.error(error);
         showMessage(error.message || 'Không thể lưu thay đổi sản phẩm.');
@@ -1208,8 +1267,13 @@
           }
         }
         await deleteDoc(doc(db, 'shoes', id));
-        showMessage('Đã xóa sản phẩm.', false);
         await loadProducts();
+        const refreshRequested = await requestSnapshotRefresh();
+        showMessage(
+          'Đã xóa sản phẩm.' +
+          (refreshRequested ? ' Đã yêu cầu cập nhật danh sách công khai.' : ''),
+          !refreshRequested
+        );
       } catch (error) {
         showMessage(error.message || 'Không thể xóa sản phẩm.');
       }
