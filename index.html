@@ -578,7 +578,10 @@
     });
     $('admin-close').addEventListener('click', () => closeModal('admin-modal'));
     $('detail-close').addEventListener('click', () => closeModal('detail-modal'));
-    $('detail-prev').addEventListener('click', () => changeDetailImage    let detailTouchStartX = 0;
+    $('detail-prev').addEventListener('click', () => changeDetailImage(-1));
+    $('detail-next').addEventListener('click', () => changeDetailImage(1));
+
+    let detailTouchStartX = 0;
     let detailZoomScale = 1;
     let detailPanX = 0;
     let detailPanY = 0;
@@ -654,8 +657,6 @@
       }
       detailIsPanning = false;
       detailPinchOccurred = false;
-      detailPinchStartDistance = 0;
-    }, { passive: true });inchOccurred = false;
       detailPinchStartDistance = 0;
     }, { passive: true });
 
