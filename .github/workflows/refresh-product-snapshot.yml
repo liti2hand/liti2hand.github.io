@@ -30,6 +30,8 @@ jobs:
           node-version: 22
 
       - name: Generate public product snapshot from Firestore
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: node scripts/generate-products-snapshot.mjs
 
       - name: Commit snapshot when changed
