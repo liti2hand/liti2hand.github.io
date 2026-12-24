@@ -25,6 +25,7 @@
     .photo-manager-item img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: #f5f5f4; }
     .photo-manager-dropzone { border: 1px dashed #9db8ad; border-radius: 14px; padding: 12px; transition: background .15s, border-color .15s; }
     .photo-manager-dropzone.is-dragover { border-color: #174a42; background: #e8f0eb; }
+    #detail-image { touch-action: none; transform: scale(1); transform-origin: center center; }
   </style>
 </head>
 <body>
@@ -505,6 +506,8 @@
     }
 
     function renderDetailImage() {
+      detailZoomScale = 1;
+      $('detail-image').style.transform = 'scale(1)';
       $('detail-image').src = detailImages[detailImageIndex] || NO_IMAGE_PLACEHOLDER;
       $('detail-image-count').textContent = detailImages.length > 1
         ? (detailImageIndex + 1) + ' / ' + detailImages.length + ' ảnh'
@@ -577,12 +580,44 @@
     $('detail-next').addEventListener('click', () => changeDetailImage(1));
 
     let detailTouchStartX = 0;
+    let detailZoomScale = 1;
+    let detailPinchStartDistance = 0;
+    let detailPinchStartScale = 1;
+    let detailPinchOccurred = false;
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
     $('detail-image').addEventListener('touchstart', (event) => {
-      detailTouchStartX = event.changedTouches[0].screenX;
+      if (event.touches.length >= 2) {
+        detailPinchOccurred = true;
+        detailPinchStartDistance = getTouchDistance(event.touches);
+        detailPinchStartScale = detailZoomScale;
+      } else if (!detailPinchOccurred) {
+        detailTouchStartX = event.changedTouches[0].screenX;
+      }
     }, { passive: true });
+
+    $('detail-image').addEventListener('touchmove', (event) => {
+      if (event.touches.length < 2) return;
+      event.preventDefault();
+      const distance = getTouchDistance(event.touches);
+      if (!detailPinchStartDistance) return;
+      detailZoomScale = Math.min(4, Math.max(1, detailPinchStartScale * distance / detailPinchStartDistance));
+      $('detail-image').style.transform = 'scale(' + detailZoomScale + ')';
+    }, { passive: false });
+
     $('detail-image').addEventListener('touchend', (event) => {
-      const deltaX = event.changedTouches[0].screenX - detailTouchStartX;
-      if (Math.abs(deltaX) > 45) changeDetailImage(deltaX < 0 ? 1 : -1);
+      if (event.touches.length > 0) return;
+      if (!detailPinchOccurred) {
+        const deltaX = event.changedTouches[0].screenX - detailTouchStartX;
+        if (Math.abs(deltaX) > 45) changeDetailImage(deltaX < 0 ? 1 : -1);
+      }
+      detailPinchOccurred = false;
+      detailPinchStartDistance = 0;
     }, { passive: true });
 
     $('product-image').addEventListener('change', () => {
