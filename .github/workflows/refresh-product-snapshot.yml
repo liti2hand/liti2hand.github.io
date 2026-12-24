@@ -1,0 +1,41 @@
+name: Refresh product snapshot
+
+on:
+  schedule:
+    # 00:00 giờ Việt Nam (UTC+7)
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-product-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate public product snapshot from Firestore
+        run: node scripts/generate-products-snapshot.mjs
+
+      - name: Commit snapshot when changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add products-snapshot.json
+          if git diff --cached --quiet; then
+            echo "Snapshot unchanged; no commit needed."
+          else
+            git commit -m "chore: refresh daily product snapshot"
+            git push
+          fi
