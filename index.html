@@ -181,6 +181,7 @@
     let editingPhotoProductId = null;
     let editingPhotoItems = [];
 
+    const PRODUCTS_CACHE_KEY = 'liti2hand_products_cache_v1';
     const SHEETS_SYNC_URL = API_BASE + '/sheets/products';
     const SHEETS_SYNC_CACHE_KEY = 'liti2hand_sheets_sync_v1';
     const SHEETS_SYNC_INTERVAL = 48 * 60 * 60 * 1000;
@@ -498,6 +499,34 @@
           toggleProductSold(button.dataset.toggleSold);
         });
       });
+      saveProductsCache();
+    }
+
+    function saveProductsCache() {
+      try {
+        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          products
+        }));
+      } catch (error) {
+        console.warn('Không lưu được bộ nhớ đệm sản phẩm:', error);
+      }
+    }
+
+    function loadProductsFromCache() {
+      try {
+        const cached = JSON.parse(localStorage.getItem(PRODUCTS_CACHE_KEY) || 'null');
+        if (!cached || !Array.isArray(cached.products)) return false;
+        products = cached.products;
+        applyCachedSheetSync();
+        renderProducts();
+        if (auth.currentUser && auth.currentUser.uid) renderAdminProducts();
+        syncProductFromUrl();
+        return products.length > 0;
+      } catch (error) {
+        console.warn('Không đọc được bộ nhớ đệm sản phẩm:', error);
+        return false;
+      }
     }
 
     function getProductImages(product) {
@@ -573,6 +602,7 @@
     window.addEventListener('popstate', syncProductFromUrl);
 
     async function loadProducts() {
+      const hasCachedProducts = loadProductsFromCache();
       try {
         const snapshot = await getDocs(query(collection(db, 'shoes'), orderBy('createdAt', 'desc')));
         products = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
@@ -583,8 +613,10 @@
         refreshSheetSyncIfDue();
       } catch (error) {
         console.error(error);
-        $('status').textContent = 'Chưa tải được danh sách. Cần kiểm tra quyền đọc Firestore và dữ liệu sản phẩm.';
-        $('product-count').textContent = 'Không thể kết nối dữ liệu';
+        if (!hasCachedProducts) {
+          $('status').textContent = 'Chưa tải được danh sách. Cần kiểm tra quyền đọc Firestore và dữ liệu sản phẩm.';
+          $('product-count').textContent = 'Không thể kết nối dữ liệu';
+        }
       }
     }
 
