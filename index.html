@@ -310,12 +310,12 @@
         const data = await response.json();
         if (data.success !== true || !Array.isArray(data.products)) throw new Error('Dữ liệu Google Sheets không hợp lệ.');
 
-        // loadProducts() đã nạp đầy đủ Firestore cho Admin trước khi đồng bộ.
-        // Dùng danh sách hiện có để tránh đọc collection lần thứ hai.
+        const snapshot = await getDocs(collection(db, 'shoes'));
         const existingByCode = new Map();
-        products.forEach((product) => {
+        snapshot.docs.forEach((item) => {
+          const product = item.data();
           const code = String(product.productCode || '').trim();
-          if (code) existingByCode.set(code, product);
+          if (code) existingByCode.set(code, { id: item.id, ...product });
         });
 
         let created = 0;
