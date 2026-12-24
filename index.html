@@ -602,7 +602,30 @@
     window.addEventListener('popstate', syncProductFromUrl);
 
     async function loadProducts() {
-      const hasCachedProducts = loadProductsFromCache();
+      let hasCachedProducts = loadProductsFromCache();
+
+      // Thiết bị chưa có cache sẽ đọc snapshot tĩnh trước để hiện sản phẩm ngay,
+      // sau đó vẫn tải Firestore ở nền để lấy dữ liệu mới nhất trong ngày.
+      if (!hasCachedProducts) {
+        try {
+          const response = await fetch('./products-snapshot.json?v=' + Date.now(), {
+            method: 'GET',
+            cache: 'no-store'
+          });
+          if (response.ok) {
+            const snapshotData = await response.json();
+            if (Array.isArray(snapshotData.products)) {
+              products = snapshotData.products;
+              renderProducts();
+              syncProductFromUrl();
+              hasCachedProducts = products.length > 0;
+            }
+          }
+        } catch (error) {
+          console.warn('Không tải được dữ liệu sản phẩm tĩnh:', error);
+        }
+      }
+
       try {
         const snapshot = await getDocs(query(collection(db, 'shoes'), orderBy('createdAt', 'desc')));
         products = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
