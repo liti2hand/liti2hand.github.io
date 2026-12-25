@@ -904,12 +904,12 @@
 
       const displayDate = saleDate.split('-').reverse().join('/');
       const confirmation =
-        'Xác nhận ghi nhận đơn bán thật?\\n\\n' +
-        'Mã hàng: ' + productCode + '\\n' +
-        'Ngày bán: ' + displayDate + '\\n' +
-        'Giá bán: ' + formatSalesMoney(salePrice) + '\\n' +
-        'Tiền ship: ' + formatSalesMoney(shippingFee) + '\\n' +
-        'Chi phí khác: 0đ\\n\\n' +
+        'Xác nhận ghi nhận đơn bán thật?\n\n' +
+        'Mã hàng: ' + productCode + '\n' +
+        'Ngày bán: ' + displayDate + '\n' +
+        'Giá bán: ' + formatSalesMoney(salePrice) + '\n' +
+        'Tiền ship: ' + formatSalesMoney(shippingFee) + '\n' +
+        'Chi phí khác: 0đ\n\n' +
         'Sau khi ghi nhận, sản phẩm sẽ chuyển sang trạng thái ĐÃ BÁN.';
 
       if (!confirm(confirmation)) return;
