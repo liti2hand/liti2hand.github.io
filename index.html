@@ -172,6 +172,32 @@
     const IMAGEKIT_ENDPOINT = 'https://ik.imagekit.io/buitiephy/';
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    window.testLitiSalesAPI = async () => {
+  const user = auth.currentUser;
+
+  if (!user) {
+    return { error: "Chưa đăng nhập tài khoản quản trị" };
+  }
+
+  const token = await user.getIdToken();
+
+  const response = await fetch(
+    `${API_BASE}/sales/submit`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({})
+    }
+  );
+
+  return {
+    status: response.status,
+    result: await response.json()
+  };
+};
     const db = getFirestore(app);
     const $ = (id) => document.getElementById(id);
     let products = [];
