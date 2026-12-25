@@ -847,6 +847,7 @@
     }
 
     let pendingSalesRequestId = null;
+    const formatSalesMoney = (value) => Number(value || 0).toLocaleString('vi-VN') + 'đ';
 
     $('sales-form').addEventListener('input', (event) => {
       if (['sales-product-code', 'sales-date', 'sales-price', 'sales-shipping'].includes(event.target.id)) {
@@ -868,7 +869,7 @@
         return;
       }
 
-      if (!productCode || !/^\\d{4}-\\d{2}-\\d{2}$/.test(saleDate)) {
+      if (!productCode || !/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) {
         showMessage('Vui lòng nhập mã hàng và ngày bán hợp lệ.');
         return;
       }
@@ -906,8 +907,8 @@
         'Xác nhận ghi nhận đơn bán thật?\\n\\n' +
         'Mã hàng: ' + productCode + '\\n' +
         'Ngày bán: ' + displayDate + '\\n' +
-        'Giá bán: ' + formatPrice(salePrice) + '\\n' +
-        'Tiền ship: ' + formatPrice(shippingFee) + '\\n' +
+        'Giá bán: ' + formatSalesMoney(salePrice) + '\\n' +
+        'Tiền ship: ' + formatSalesMoney(shippingFee) + '\\n' +
         'Chi phí khác: 0đ\\n\\n' +
         'Sau khi ghi nhận, sản phẩm sẽ chuyển sang trạng thái ĐÃ BÁN.';
 
@@ -963,7 +964,7 @@
         showMessage(
           'Đã ghi nhận đơn bán ' + productCode + ' thành công. Google Sheets: ' +
           (result.sale.sheetThang || 'đã cập nhật') + '. Lợi nhuận: ' +
-          formatPrice(result.sale.lai || 0) + '.' +
+          formatSalesMoney(result.sale.lai || 0) + '.' +
           (snapshotRefreshed
             ? ' Danh sách công khai đã được yêu cầu cập nhật.'
             : ' Đơn bán đã lưu nhưng chưa yêu cầu được cập nhật danh sách công khai.'),
