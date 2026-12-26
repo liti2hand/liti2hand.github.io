@@ -489,22 +489,29 @@
         if (activeFilter === 'all') return true;
         const productSizes = (p.sizes || []).map((size) => String(size).trim().toLowerCase().replace(/\s+/g, ' '));
         const isSize39Group = (size) => ['39', '39,5', '39.5'].includes(size);
-        const isSize40WholeGroup = (size) => ['40', '40 1/3', '40,1/3', '40.1/3'].includes(size);
-        const isSize42WholeGroup = (size) => ['42', '42 1/3', '42,1/3', '42.1/3'].includes(size);
+        const isWholeSizeGroup = (size, base) => {
+          const fraction = String(base);
+          return [
+            fraction,
+            fraction + ',5',
+            fraction + '.5',
+            fraction + ' 1/3',
+            fraction + ',1/3',
+            fraction + '.1/3',
+            fraction + '⅓'
+          ].includes(size);
+        };
         if (activeFilter === '39') {
           return productSizes.some(isSize39Group);
         }
         if (activeFilter === '40.5') {
-          return productSizes.some((size) => size.startsWith('40') && !isSize40WholeGroup(size));
+          return productSizes.some((size) => size.startsWith('40') && !isWholeSizeGroup(size, 40));
         }
         if (activeFilter === '42.5') {
-          return productSizes.some((size) => size.startsWith('42') && !isSize42WholeGroup(size));
+          return productSizes.some((size) => size.startsWith('42') && !isWholeSizeGroup(size, 42));
         }
-        if (activeFilter === '40') {
-          return productSizes.some(isSize40WholeGroup);
-        }
-        if (activeFilter === '42') {
-          return productSizes.some(isSize42WholeGroup);
+        if (['40', '41', '42', '43', '44'].includes(activeFilter)) {
+          return productSizes.some((size) => isWholeSizeGroup(size, Number(activeFilter)));
         }
         return productSizes.includes(activeFilter);
       });
