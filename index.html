@@ -555,9 +555,8 @@
           soldBadge +
           '</div>' +
           '<button type="button" class="block w-full px-1 py-2 text-left" data-product="' + p.id + '">' +
-          '<p class="truncate text-xs font-semibold sm:text-sm">' + title +
-          (sizeLabel ? ' <span class="font-medium text-[#6b8278]">· Size ' + sizeLabel + '</span>' : '') +
-          '</p>' +
+          '<p class="truncate text-xs font-semibold sm:text-sm">' + title + '</p>' +
+          (sizeLabel ? '<p class="mt-0.5 text-[11px] font-medium text-[#6b8278] sm:text-xs">Size ' + sizeLabel + '</p>' : '') +
           '<p class="mt-1 text-[11px] text-stone-500 sm:text-xs">' + formatPrice(p.price || p.sellingPrice) + '</p>' +
           '</button>' +
           (isAdminLoggedIn && p.status !== 'sold' && p.stockHidden !== true
